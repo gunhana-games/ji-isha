@@ -203,11 +203,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #140d08; fon
 
 <script src="three.min.js"></script>
 <script src="assets.js?v=20261205a"></script>
-<script src="font.js?v=20261214h"></script>
+<script src="font.js?v=20261217a"></script>
 <script src="audio.js?v=20261205a"></script>
-<script src="kanji.js?v=20261214h"></script>
-<script src="scenes.js?v=20261214h"></script>
-<script src="hard.js?v=20261214h"></script>
+<script src="kanji.js?v=20261217a"></script>
+<script src="scenes.js?v=20261217a"></script>
+<script src="hard.js?v=20261217a"></script>
 <script>
 'use strict';
 const C = CFG, G = C.gfx, T = TEXT;
@@ -844,7 +844,7 @@ function brushDone(pts) {
     ns = { id: '+' + (P.nextId++), t: 'd', p: [[a0[0], a0[1]], [a0[0] + dx / l * len, a0[1] + dy / l * len]] }; }
   P.hist.push(snap(P)); P.strokes.push(ns); P.acted = true; P.trail = null; P.dirty = true; P.wob = 0.9; setEmo('shock'); SFX.dab(); S.shake = 0.008;
   const at = glyphWorld.apply(null, strokeMid(ns)); fx.t = 0.25; fx.g.position.copy(at); fx.g.position.z += 0.012; fx.g.visible = true;
-  setButtons([]); setTip(''); clearTimeout(brushDone.t); const back = () => { if (S.phase !== 'treat' || S.mode !== 'brush') return; if (S.drag) brushDone.t = setTimeout(back, 300); else toExam(); }; brushDone.t = setTimeout(back, 600);   // 続けて次の線を書いている間は、診察にもどさない
+  setButtons([]); setTip(''); clearTimeout(brushDone.t); const back = () => { if (S.phase !== 'treat' || S.mode !== 'brush') return; if (S.drag && ptr.down) brushDone.t = setTimeout(back, 300); else { S.drag = null; toExam(); } }; brushDone.t = setTimeout(back, 600);   // 続けて次の線を書いている間は、診察にもどさない
 }
 // その線は今おかしいか（病気の線か、自分で動かした線）
 function lineBad(s) { const k = P.def.sick; return !!((k && ((k.half && s.id in k.half) || (k.vend && s.id in k.vend) || (k.add && k.add.some(x => x.id === s.id)))) || P.touched[s.id]); }
@@ -938,9 +938,10 @@ function glyphWorld(gx, gy) { return P.front.localToWorld(V3(((gx * GS + GX0) / 
 function screenOf(gx, gy) { const v = glyphWorld(gx, gy).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }
 
 /* ---------- 指・マウス ---------- */
-function tipPoint() { return glyphAt(ptr.x, ptr.y - (ptr.touch ? C.touchLift : 0)); }
+function tipPoint() { return glyphAt(ptr.x, ptr.y - (ptr.touch ? C.touchLiftTool : 0)); }   // 筆・ピンセットは、さわった所に出す（虫めがねだけ、指より上）
 canvas.addEventListener('pointerdown', (e) => {
   if (ptr.down && e.pointerId !== ptr.id && !e.isPrimary) return;   // 2本目の指・手のひらは無視する
+  if (S.drag) endDrag(true);   // 前の操作が終わりそこねて残っていたら、捨ててから始める
   auInit(); ptr.id = e.pointerId; ptr.x = e.clientX; ptr.y = e.clientY; ptr.touch = e.pointerType === 'touch'; ptr.down = true; ptr.held = true;
   try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
   setCursor();
@@ -976,6 +977,7 @@ canvas.addEventListener('pointermove', (e) => {
   else { const s = dg.s, h = clamp(Math.abs((a[0] - s.c[0]) * Math.cos(s.a == null ? H_ANG : s.a) + (a[1] - s.c[1]) * Math.sin(s.a == null ? H_ANG : s.a)), C.halfMin, C.halfMax); if (h !== s.half) { s.half = h; P.acted = true; P.touched[s.id] = true; P.dirty = true; if (Math.abs(h - dg.last) >= 2) { dg.last = h; SFX.ratchet(); P.wob = 0.5; } } }
 });
 function endDrag(cancel) { ptr.down = false; setCursor(); const dg = S.drag; if (!dg) return; S.drag = null; if (!P) return; if (dg.kind === 'brush') { if (cancel !== true && S.phase === 'treat' && S.mode === 'brush') brushDone(dg.pts); else { P.trail = null; P.dirty = true; } return; } P.tense = 0; if (dg.kind === 'pluck' && P.pull) { P.pull = null; P.wob = 1; P.dirty = true; SFX.spring(); } P.lean.set(0, 0, 0); if (S.phase === 'treat') setEmo('idle'); }
+window.addEventListener('pointerup', (e) => { if (S.drag && e.pointerId === ptr.id) endDrag(); }); window.addEventListener('pointercancel', (e) => { if (S.drag && e.pointerId === ptr.id) endDrag(true); }); window.addEventListener('blur', () => { if (S.drag) endDrag(true); });
 canvas.addEventListener('pointerup', (e) => { if (ptr.down && e.pointerId !== ptr.id) return; endDrag(); }); canvas.addEventListener('pointercancel', (e) => { if (ptr.down && e.pointerId !== ptr.id) return; endDrag(true); });   // 取り消された時は、書きかけの線を捨てる
 function pluckOff(s, dx, dy) {
   dx = dx || 0; dy = dy || 0; const at = glyphWorld.apply(null, strokeMid(s));
@@ -1071,11 +1073,11 @@ function updateTools(dt) {
   else { L.goal.copy(L.rest); L.goalQ.copy(L.restQ); }
   L.obj.position.lerp(L.goal, k); L.obj.quaternion.slerp(L.goalQ, k);
   const near = L.active && L.obj.position.distanceTo(L.goal) < 0.25; L.view.visible = L.shine.visible = near; L.idle.visible = !near;
-  if (Tw.active && P) { const w = planeHit(ptr.x, ptr.y - (ptr.touch ? C.touchLift : 0), frontZ() + 0.012); if (w) Tw.goal.copy(w); Tw.goalQ.identity(); }
+  if (Tw.active && P) { const w = planeHit(ptr.x, ptr.y - (ptr.touch ? C.touchLiftTool : 0), frontZ() + 0.012); if (w) Tw.goal.copy(w); Tw.goalQ.identity(); }
   else { Tw.goal.copy(Tw.rest); Tw.goalQ.copy(Tw.restQ); }
   Tw.obj.position.lerp(Tw.goal, k); Tw.obj.quaternion.slerp(Tw.goalQ, k);
   const Br = tools.br;
-  if (Br.active && P) { const w = planeHit(ptr.x, ptr.y - (ptr.touch ? C.touchLift : 0), frontZ() + (S.drag ? 0.004 : 0.03)); if (w) Br.goal.copy(w); Br.goalQ.identity(); }
+  if (Br.active && P) { const w = planeHit(ptr.x, ptr.y - (ptr.touch ? C.touchLiftTool : 0), frontZ() + (S.drag ? 0.004 : 0.03)); if (w) Br.goal.copy(w); Br.goalQ.identity(); }
   else { Br.goal.copy(Br.rest); Br.goalQ.copy(Br.restQ); }
   Br.obj.position.lerp(Br.goal, k); Br.obj.quaternion.slerp(Br.goalQ, k);
   Tw.open = lerp(Tw.open, S.drag || Tw.blob.visible || !Tw.active ? 0 : 1, 0.4); Tw.prongs.forEach(p => { p.rotation.z = p.userData.s * (0.02 + Tw.open * 0.11); });
