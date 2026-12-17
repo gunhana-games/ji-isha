@@ -203,11 +203,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #140d08; fon
 
 <script src="three.min.js"></script>
 <script src="assets.js?v=20261205a"></script>
-<script src="font.js?v=20261217a"></script>
+<script src="font.js?v=20261218a"></script>
 <script src="audio.js?v=20261205a"></script>
-<script src="kanji.js?v=20261217a"></script>
-<script src="scenes.js?v=20261217a"></script>
-<script src="hard.js?v=20261217a"></script>
+<script src="kanji.js?v=20261218a"></script>
+<script src="scenes.js?v=20261218a"></script>
+<script src="hard.js?v=20261218a"></script>
 <script>
 'use strict';
 const C = CFG, G = C.gfx, T = TEXT;
@@ -938,6 +938,7 @@ function glyphWorld(gx, gy) { return P.front.localToWorld(V3(((gx * GS + GX0) / 
 function screenOf(gx, gy) { const v = glyphWorld(gx, gy).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }
 
 /* ---------- 指・マウス ---------- */
+function onPaper(a) { const x = a[0] * GS + GX0, y = a[1] * GS + GY0; return x > 8 && x < PXW - 8 && y > 8 && y < PXH - 8; }   // 見えている紙の全部（顔の所も）に書ける
 function tipPoint() { return glyphAt(ptr.x, ptr.y - (ptr.touch ? C.touchLiftTool : 0)); }   // 筆・ピンセットは、さわった所に出す（虫めがねだけ、指より上）
 canvas.addEventListener('pointerdown', (e) => {
   if (ptr.down && e.pointerId !== ptr.id && !e.isPrimary) return;   // 2本目の指・手のひらは無視する
@@ -952,7 +953,7 @@ canvas.addEventListener('pointerdown', (e) => {
   const ms = S.markStroke && P.strokes.includes(S.markStroke) ? S.markStroke : null;
   const grabPluck = () => { if (ms && strokeDist(ms, a[0], a[1]) < C.grabDist - 4) { S.drag = { kind: 'pluck', s: ms, a0: a }; setEmo('pain'); SFX.pick(); P.wob = 0.6; } };
   if (S.mode === 'pluck') grabPluck();
-  else if (S.mode === 'brush') { if (a[0] < -6 || a[0] > 106 || a[1] < -6 || a[1] > 110) return;   // 紙の外には書けない（見えない線が残らないように）
+  else if (S.mode === 'brush') { if (!onPaper(a)) return;   // 紙の外には書けない（見えない線が残らないように）
     S.drag = { kind: 'brush', pts: [a] }; P.trail = S.drag.pts; P.dirty = true; SFX.mark(); }
   else if (S.mode === 'len' && ms) {
     const e = ends(ms), lim = Math.min(C.endGrab, Math.hypot(e[1][0] - e[0][0], e[1][1] - e[0][1]) * 0.3); let end = -1, bd = lim;
@@ -966,7 +967,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (ptr.down && e.pointerId !== ptr.id) return;
   ptr.x = e.clientX; ptr.y = e.clientY; ptr.touch = e.pointerType === 'touch'; ptr.held = true;
   const dg = S.drag; if (!dg || !P || S.freeze > 0) return; const a = tipPoint(); if (!a) return;
-  if (dg.kind === 'brush') { const q = dg.pts[dg.pts.length - 1]; if (Math.hypot(a[0] - q[0], a[1] - q[1]) > 1.2 && dg.pts.length < 400) { dg.pts.push(a); P.dirty = true; } return; }
+  if (dg.kind === 'brush') { const q = dg.pts[dg.pts.length - 1]; if (onPaper(a) && Math.hypot(a[0] - q[0], a[1] - q[1]) > 1.2 && dg.pts.length < 400) { dg.pts.push(a); P.dirty = true; } return; }
   if (dg.kind === 'pluck') { const px = a[0] - dg.a0[0], py = a[1] - dg.a0[1], d = Math.hypot(px, py);
     if (d >= C.pluckPull) return pluckOff(dg.s, px / d, py / d);
     // 引くほど のびが にぶくなる（ゴムのような手ごたえ）。体は ぷるぷる ふるえる
