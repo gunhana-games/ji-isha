@@ -204,11 +204,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #140d08; fon
 
 <script src="three.min.js"></script>
 <script src="assets.js?v=20261205a"></script>
-<script src="font.js?v=20261218a"></script>
+<script src="font.js?v=20261218b"></script>
 <script src="audio.js?v=20261205a"></script>
-<script src="kanji.js?v=20261218a"></script>
-<script src="scenes.js?v=20261218a"></script>
-<script src="hard.js?v=20261218a"></script>
+<script src="kanji.js?v=20261218b"></script>
+<script src="scenes.js?v=20261218b"></script>
+<script src="hard.js?v=20261218b"></script>
 <script>
 'use strict';
 const C = CFG, G = C.gfx, T = TEXT;
@@ -809,7 +809,7 @@ function toExam() {
   if (S.twinPick) return setButtons([{ label: T.thisOne, shu: true, fn: pickTwin }, { label: T.other, fn: switchFocus }]);
   // 左＝道具（ここが悪い・書き足す）、右＝決める（健康です／治療おわり）。もどす・となりを見るは、上の小さいボタン
   const b = [{ label: T.bad, icon: 'tw', fn: pointBad }];
-  if (S.diff.brush || lostBase(P)) b.push({ label: T.add, icon: 'br', fn: toBrush });   // 元からあった線を取ってしまった時は、どの難しさでも書き足して直せる
+  if (S.diff.brush || P.removed.length) b.push({ label: T.add, icon: 'br', fn: toBrush });   // 1本でも抜いたら、どの難しさでも書き足せる（元からある線を抜いた時だけ出すと、答えが分かってしまう）
   b.push(acted ? { label: T.finish, shu: true, decide: true, fn: verdict } : { label: T.healthy, shu: true, decide: true, fn: judgeHealthy });
   if (P.hist.length) b.push({ label: T.undo, sub: true, icon: 'un', fn: undo });
   if (S.group.length > 1) b.push({ label: T.other, sub: true, icon: 'sw', fn: switchFocus });
@@ -836,13 +836,18 @@ function toBrush() {
 }
 function brushDone(pts) {
   const a0 = pts[0], a1 = pts[pts.length - 1], am = pts[pts.length >> 1], base = GLYPHS[P.def.glyph];
-  // 足りない線の近くに書いたら、その線になる。関係ない所なら、よぶんな点として残る
+  // 足りない線の近くに書いたら、その線として数える。関係ない所なら、よぶんな線として残る
   let best = null, bd = C.brushSnap;
   for (const b of base) if (!P.strokes.find(q => q.id === b.id)) { const d = Math.min(strokeDist(b, a0[0], a0[1]), strokeDist(b, am[0], am[1]), strokeDist(b, a1[0], a1[1])); if (d < bd) { bd = d; best = b; } }
   let ns;
-  if (best) ns = JSON.parse(JSON.stringify(best));
-  else { let dx = a1[0] - a0[0], dy = a1[1] - a0[1], l = Math.hypot(dx, dy); if (l < 4) { dx = 0.6; dy = 0.8; l = 1; var len = C.brushDot; } else var len = Math.min(l, C.brushMax);
-    ns = { id: '+' + (P.nextId++), t: 'd', p: [[a0[0], a0[1]], [a0[0] + dx / l * len, a0[1] + dy / l * len]] }; }
+  // 書いた形のまま残す。近くに足りない線があれば、その線として数える（どちらも見た目は同じ。きれいな線に変えると答えが分かってしまう）
+  const id = best ? best.id : '+' + (P.nextId++), q = [pts[0]];
+  for (const p of pts) { const l = q[q.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) >= 2.5) q.push(p); }
+  if (q.length > 1 && q[q.length - 1] !== pts[pts.length - 1]) q.push(pts[pts.length - 1]);
+  let sm = q.slice(0, 40).map(p => [p[0], p[1]]);
+  for (let k = 0; k < 2; k++) sm = sm.map((p, i) => i === 0 || i === sm.length - 1 ? p : [(sm[i - 1][0] + p[0] * 2 + sm[i + 1][0]) / 4, (sm[i - 1][1] + p[1] * 2 + sm[i + 1][1]) / 4]);   // 指のふるえをならす
+  if (q.length > 1) ns = { id, t: 'k', p: sm, drawn: true };
+  else ns = { id, t: 'd', p: [[a0[0], a0[1]], [a0[0] + 0.6 * C.brushDot, a0[1] + 0.8 * C.brushDot]], drawn: true };   // ちょんと置いた時は点
   P.hist.push(snap(P)); P.strokes.push(ns); P.acted = true; P.trail = null; P.dirty = true; P.wob = 0.9; setEmo('shock'); SFX.dab(); S.shake = 0.008;
   const at = glyphWorld.apply(null, strokeMid(ns)); fx.t = 0.25; fx.g.position.copy(at); fx.g.position.z += 0.012; fx.g.visible = true;
   setButtons([]); setTip(''); clearTimeout(brushDone.t); const back = () => { if (S.phase !== 'treat' || S.mode !== 'brush') return; if (S.drag && ptr.down) brushDone.t = setTimeout(back, 300); else { S.drag = null; toExam(); } }; brushDone.t = setTimeout(back, 600);   // 続けて次の線を書いている間は、診察にもどさない
@@ -876,8 +881,8 @@ function afterMark() {
 function health(p) {
   const base = GLYPHS[p.def.glyph], missing = base.filter(b => !p.strokes.find(s => s.id === b.id)).map(b => b.id), extra = p.strokes.filter(s => !base.find(b => b.id === s.id)).map(s => s.id);
   let lenBad = false; const hv = {};
-  for (const b of base) if (b.t === 'h') { const s = p.strokes.find(q => q.id === b.id); if (!s) continue; hv[b.id] = s.half; const k = s.half / b.half; if (k < C.lenLoose[0] || k > C.lenLoose[1]) lenBad = true; }
-  for (const b of base) if (b.t === 'v') { const q = p.strokes.find(x => x.id === b.id); if (q && (Math.abs(q.p[0][1] - b.p[0][1]) > C.vLoose || Math.abs(q.p[1][1] - b.p[1][1]) > C.vLoose)) lenBad = true; }
+  for (const b of base) if (b.t === 'h') { const s = p.strokes.find(q => q.id === b.id); if (!s || s.drawn) continue; hv[b.id] = s.half; const k = s.half / b.half; if (k < C.lenLoose[0] || k > C.lenLoose[1]) lenBad = true; }
+  for (const b of base) if (b.t === 'v') { const q = p.strokes.find(x => x.id === b.id); if (q && !q.drawn && (Math.abs(q.p[0][1] - b.p[0][1]) > C.vLoose || Math.abs(q.p[1][1] - b.p[1][1]) > C.vLoose)) lenBad = true; }
   for (const r of RULES[p.def.glyph] || []) if (hv[r[0]] != null && hv[r[1]] != null && !(hv[r[0]] <= hv[r[1]] * r[2])) lenBad = true;
   return { ok: !missing.length && !extra.length && !lenBad, missing, extra, lenBad };
 }
@@ -990,8 +995,8 @@ function pluckOff(s, dx, dy) {
   if (navigator.vibrate) try { navigator.vibrate(25); } catch (err) {}
   // 抜いた点は、ピンセットの先で少しゆれてから、下の皿へ落ちる
   setTimeout(() => { const b = tools.tw.blob; if (!b.visible) return; b.getWorldPosition(fx.drop.position); b.visible = false; fx.drop.visible = true; fx.dv.set(dx * 0.35, 0.9, 0.25); }, 300);
-  setButtons([]); setTip(''); const born = !!GLYPHS[P.def.glyph].find(b => b.id === s.id);
-  setTimeout(() => { tools.tw.blob.visible = false; if (S.phase !== 'treat') return; if (born) { SFX.bad(); say(T.ouch, 'shock', () => setTimeout(() => { if (S.phase === 'treat') toExam(); }, 700)); } else toExam(); }, 720);
+  setButtons([]); setTip(''); 
+  setTimeout(() => { tools.tw.blob.visible = false; if (S.phase !== 'treat') return; toExam(); }, 720);   // 元からある線を抜いても、よぶんな線を抜いた時と同じ反応にする（答えが分からないように）
 }
 
 /* ---------- 飛びちる物（墨のしずく・紙ふぶき） ---------- */
