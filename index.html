@@ -198,6 +198,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #140d08; fon
       <a class="more-games" href="https://gunhana.com/">ほかのゲームも遊ぶ</a>
       <a class="author-x" href="https://x.com/gunhana_games" target="_blank" rel="noopener">作者のX</a>
     </div>
+    <div data-gh-support></div>
   </div>
 </div>
 <div id="nogl">この端末では3Dの表示が使えないようです。<br>別のブラウザでおためしください。</div>
@@ -1176,5 +1177,6 @@ window.DBG = { S, startGame, bossCase, yojiCase, nanjiCase, tripCase, genEndless
   aim(id) { const s = P.strokes.find(q => q.id === id), m = strokeMid(s), sc = screenOf(m[0], m[1]); this.down(sc.x, sc.y); this.up(); return sc; },
 };
 </script>
+<script src="https://gunhana.com/gunhana-support.js" defer></script>
 </body>
 </html>
