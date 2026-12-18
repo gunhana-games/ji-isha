@@ -205,11 +205,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #140d08; fon
 
 <script src="three.min.js"></script>
 <script src="assets.js?v=20261205a"></script>
-<script src="font.js?v=20261218c"></script>
+<script src="font.js?v=20261218d"></script>
 <script src="audio.js?v=20261205a"></script>
-<script src="kanji.js?v=20261218c"></script>
-<script src="scenes.js?v=20261218c"></script>
-<script src="hard.js?v=20261218c"></script>
+<script src="kanji.js?v=20261218d"></script>
+<script src="scenes.js?v=20261218d"></script>
+<script src="hard.js?v=20261218d"></script>
 <script>
 'use strict';
 const C = CFG, G = C.gfx, T = TEXT;
@@ -662,7 +662,9 @@ function pickPatients(d) {
   const fit = c => d.hardOnly ? c.lv === 4 : c.lv < 4;   // lv 4 = おとなも迷う字（むずかしい用）
   for (const nd of d.need) take(CASES.filter(c => c.sick && c.lv === nd[0]), nd[1]);
   take(CASES.filter(c => !c.sick && fit(c)), d.healthy[0] + Math.floor(Math.random() * (d.healthy[1] - d.healthy[0] + 1)));
-  take(CASES.filter(c => c.sick && c.lv <= d.lv && fit(c)), d.n - (d.word || 0) - out.length);
+  const rest = d.n - (d.word || 0) - out.length, sick = CASES.filter(c => c.sick && c.lv <= d.lv && fit(c));
+  if (d.hardOnly) { const na = Math.floor(rest / 2) + (rest % 2 && Math.random() < 0.5 ? 1 : 0); take(sick.filter(c => c.sick.add), na); }   // むずかしい：抜く患者と書き足す患者を、だいたい半々に
+  take(d.hardOnly ? sick.filter(c => !c.sick.add) : sick, d.n - (d.word || 0) - out.length);
   const ws = shuffle(WORDS.filter(w => w.auto)); for (let k = 0; k < (d.word || 0); k++) out.push(wordCase(ws[k]));   // 二人づれ（熟語）
   return shuffle(out);
 }
@@ -717,7 +719,7 @@ function buildAuto() {
   }
   for (const [a, b, id, note] of REL_V) { const bs = GLYPHS[b].find(q => q.id === id); CASES.push({ glyph: a, lv: 2, auto: true, sick: { vend: { [id]: [bs.p[0][1], bs.p[1][1]] } }, talk: T.autoTalk + FEEL[b], note }); }
   HARD.forEach((h, i) => { const [g, kind, arg, note] = h, w = GLYPHS[g][0].w, st = kind === 'add' ? Object.assign(clone(arg), { id: 'x' }, w ? { w } : {}) : null;
-    const ds = kind === 'del' ? GLYPHS[g].find(q => q.id === arg) : null, fine = kind !== 'del' ? 1 : ds.t === 'h' ? 3 : 2;   // ちがいの細かさ（名医への道で、進むほど細かくなる）
+    const ds = kind === 'del' ? GLYPHS[g].find(q => q.id === arg) : null, fine = kind === 'add' ? (st.t === 'h' ? 3 : 2) : kind !== 'del' ? 1 : ds.t === 'h' ? 3 : 2;   // ちがいの細かさ（名医への道で、進むほど細かくなる）
     if (kind !== 'ok') CASES.push({ glyph: g, lv: 4, fine, auto: true, sick: kind === 'add' ? { add: [st] } : { del: [arg] }, talk: T.hardTalk[i % T.hardTalk.length], note });   // 'ok' は健康な患者だけ（まちがえて覚えやすいが、足す場所がない字）
     if (!CASES.some(c => c.glyph === g && !c.sick)) CASES.push({ glyph: g, lv: 4, auto: true, sick: null, talk: T.liar[li++ % T.liar.length], note }); });
   for (const t of TWINS_MORE) if (!has(t[0], t[1])) TWINS.push(t);
@@ -777,7 +779,8 @@ function genEndless() {
   const lv = i < d.warm ? Math.max(1, d.lv - 1) : d.lv, healthy = Math.random() < d.healthyRate;
   const hard = i >= d.warm && Math.random() < (d.hardRate || 0);
   const fine = st && i > 0 && i % st === 0 ? 1 : d.fineStep ? (d.fineStart || 1) + Math.floor(i / d.fineStep) : 9;   // ボスの次の1人は、軽い患者で一息
-  const pool = CASES.filter(c => (healthy ? !c.sick : c.sick && (hard || c.lv <= lv) && (c.fine || 1) <= fine) && (c.lv === 4) === hard && !S.recent.includes(c.glyph));
+  let pool = CASES.filter(c => (healthy ? !c.sick : c.sick && (hard || c.lv <= lv) && (c.fine || 1) <= fine) && (c.lv === 4) === hard && !S.recent.includes(c.glyph));
+  if (hard && !healthy) { const want = Math.random() < 0.5, sub = pool.filter(c => !!c.sick.add === want); if (sub.length) pool = sub; }   // おとなも迷う字：抜く患者と書き足す患者を、だいたい半々に
   const c = pool[Math.floor(Math.random() * pool.length)]; S.recent.push(c.glyph); if (S.recent.length > 4) S.recent.shift(); return c;
 }
 function kanjiNum(n) { const k = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九']; if (n >= 100) return (n >= 200 ? k[Math.floor(n / 100) % 10] : '') + '百' + (n % 100 ? kanjiNum(n % 100) : ''); return n < 10 ? k[n] : (n < 20 ? '' : k[Math.floor(n / 10)]) + '十' + k[n % 10]; }
