@@ -204,11 +204,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #140d08; fon
 
 <script src="three.min.js"></script>
 <script src="assets.js?v=20261205a"></script>
-<script src="font.js?v=20261218b"></script>
+<script src="font.js?v=20261218c"></script>
 <script src="audio.js?v=20261205a"></script>
-<script src="kanji.js?v=20261218b"></script>
-<script src="scenes.js?v=20261218b"></script>
-<script src="hard.js?v=20261218b"></script>
+<script src="kanji.js?v=20261218c"></script>
+<script src="scenes.js?v=20261218c"></script>
+<script src="hard.js?v=20261218c"></script>
 <script>
 'use strict';
 const C = CFG, G = C.gfx, T = TEXT;
@@ -607,6 +607,7 @@ function drawCard(p) {
   const c = p.ctx; c.clearRect(0, 0, PXW, PXH); c.drawImage(p.inkCv, 0, 0);
   c.save(); c.translate(GX0, GY0); c.scale(GS, GS);
   if (p.mark) { const s = p.strokes.find(q => q.id === p.mark.id); if (s) { const b = strokeBox(s), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, rx = (b[2] - b[0]) / 2 + 7, ry = (b[3] - b[1]) / 2 + 7; c.strokeStyle = G.shu; c.globalAlpha = 0.86; c.lineCap = 'round'; c.lineWidth = 2.1; c.beginPath(); c.ellipse(cx, cy, rx, Math.max(ry, 9), -0.08, -2.2, -2.2 + (Math.PI * 2 + 0.5) * ease(clamp(p.mark.t, 0, 1))); c.stroke(); c.globalAlpha = 1; } }
+  if (p.hover && !p.mark) { const s = p.strokes.find(q => q.id === p.hover); if (s) { c.fillStyle = 'rgba(196,52,38,.42)'; c.beginPath(); for (const q of samples(s)) { const r = q[2] + 1.6; c.moveTo(q[0] + r, q[1]); c.arc(q[0], q[1], r, 0, 7); } c.fill(); } }   // 赤い点が乗っている線を、うっすら赤く（どの線でも光るので、答えは分からない）
   if (p.trail) { c.fillStyle = G.ink; c.beginPath(); for (const q of p.trail) { c.moveTo(q[0] + 4.4, q[1]); c.arc(q[0], q[1], 4.4, 0, 7); } c.fill(); }
   if (p.handles) { const k = 1.5 + Math.sin(p.t * 6) * 1.2; c.strokeStyle = G.shu; c.lineWidth = 1.7; c.lineCap = 'round'; c.lineJoin = 'round';
     for (const s of p.strokes) if (s.t === 'v' && s.id === p.handles) { for (const d of [-1, 1]) { const q = s.p[d < 0 ? 0 : 1], y = q[1] + d * (9 + k); for (const o of [0, 4]) { c.beginPath(); c.moveTo(q[0] - 4.2, y - d * (3.2 + o)); c.lineTo(q[0], y - d * o); c.lineTo(q[0] + 4.2, y - d * (3.2 + o)); c.stroke(); } } } else if (s.t === 'h' && s.id === p.handles) { const e = ends(s); for (const d of [-1, 1]) { const q = e[d < 0 ? 0 : 1], x = q[0] + d * (9 + k); c.beginPath(); c.moveTo(x - d * 3.2, q[1] - 4.2); c.lineTo(x, q[1]); c.lineTo(x - d * 3.2, q[1] + 4.2); c.stroke(); c.beginPath(); c.moveTo(x - d * 7.2, q[1] - 4.2); c.lineTo(x - d * 4, q[1]); c.lineTo(x - d * 7.2, q[1] + 4.2); c.stroke(); } } }
@@ -855,10 +856,14 @@ function brushDone(pts) {
 // その線は今おかしいか（病気の線か、自分で動かした線）
 function lineBad(s) { const k = P.def.sick; return !!((k && ((k.half && s.id in k.half) || (k.vend && s.id in k.vend) || (k.add && k.add.some(x => x.id === s.id)))) || P.touched[s.id]); }
 function lensAim() { return glyphAt(ptr.x, ptr.y - (ptr.touch ? C.touchLift : 0)); }
-function pointBad() {
+// 虫めがねの赤い点が今えらんでいる線。線が重なる所では、点 → 横線・はらい → たて線 の順にえらぶ
+function aimStroke() {
   const a = lensAim(); let best = null, bd = C.pickDist;
-  // 線が重なる所では、点 → 横線・はらい → たて線 の順にえらぶ
   if (a) for (const s of P.strokes) { const d0 = strokeDist(s, a[0], a[1]), d = s.t === 'v' ? Math.max(0, d0) : d0 - (s.t === 'd' ? 4 : 3); if (d < bd) { bd = d; best = s; } }
+  return best;
+}
+function pointBad() {
+  const best = aimStroke();
   if (!best) { setTip(T.tipAim); SFX.none(); return; }
   S.phase = 'mark'; S.t = 0; P.mark = { id: best.id, t: 0 }; S.markStroke = best; setButtons([]); setTip(''); SFX.mark(); setEmo('shock');
 }
@@ -958,7 +963,7 @@ canvas.addEventListener('pointerdown', (e) => {
   const a = tipPoint(); if (!a) return;
   const ms = S.markStroke && P.strokes.includes(S.markStroke) ? S.markStroke : null;
   const grabPluck = () => { if (ms && strokeDist(ms, a[0], a[1]) < C.grabDist - 4) { S.drag = { kind: 'pluck', s: ms, a0: a }; setEmo('pain'); SFX.pick(); P.wob = 0.6; } };
-  if (S.mode === 'pluck') grabPluck();
+  if (S.mode === 'pluck') { if (ms) { S.drag = { kind: 'pluck', s: ms, a0: a }; setEmo('pain'); SFX.pick(); P.wob = 0.6; } }   // ピンセットは線の上で待っている。どこをさわっても、引っぱれば抜ける
   else if (S.mode === 'brush') { if (!onPaper(a)) return;   // 紙の外には書けない（見えない線が残らないように）
     S.drag = { kind: 'brush', pts: [a] }; P.trail = S.drag.pts; P.dirty = true; SFX.mark(); }
   else if (S.mode === 'len' && ms) {
@@ -1071,6 +1076,8 @@ function updatePatient(p, dt) {
     a.rotation.z = lerp(a.rotation.z, z, 0.25); a.rotation.x = lerp(a.rotation.x, x, 0.25); });
   if (p.mark && p.mark.t < 1) { p.mark.t += dt / 0.34; p.dirty = true; if (p.mark.t >= 1 && S.phase === 'mark') afterMark(); }
   if (p.handles) p.dirty = true;
+  const hv = p === P && S.phase === 'exam' && !S.twinPick && tools.lens.active && tools.lens.view.visible ? (aimStroke() || {}).id || null : null;
+  if (hv !== (p.hover || null)) { p.hover = hv; p.dirty = true; }
   if (p.dirty) drawCard(p);
 }
 function updateTools(dt) {
@@ -1080,7 +1087,9 @@ function updateTools(dt) {
   else { L.goal.copy(L.rest); L.goalQ.copy(L.restQ); }
   L.obj.position.lerp(L.goal, k); L.obj.quaternion.slerp(L.goalQ, k);
   const near = L.active && L.obj.position.distanceTo(L.goal) < 0.25; L.view.visible = L.shine.visible = near; L.idle.visible = !near;
-  if (Tw.active && P) { const w = planeHit(ptr.x, ptr.y - (ptr.touch ? C.touchLiftTool : 0), frontZ() + 0.012); if (w) Tw.goal.copy(w); Tw.goalQ.identity(); }
+  const twS = S.mode === 'pluck' && S.markStroke && P && P.strokes.includes(S.markStroke) ? S.markStroke : null;
+  if (Tw.active && twS) { const m = strokeMid(twS), pl = P.pull && P.pull.id === twS.id ? P.pull : { x: 0, y: 0 }, w = glyphWorld(m[0] + pl.x, m[1] + pl.y); w.z = frontZ() + 0.012; Tw.goal.copy(w); Tw.goalQ.identity(); }   // 選んだ線の上で待ち、引っぱるとついて行く
+  else if (Tw.active && P) { const w = planeHit(ptr.x, ptr.y - (ptr.touch ? C.touchLiftTool : 0), frontZ() + 0.012); if (w) Tw.goal.copy(w); Tw.goalQ.identity(); }
   else { Tw.goal.copy(Tw.rest); Tw.goalQ.copy(Tw.restQ); }
   Tw.obj.position.lerp(Tw.goal, k); Tw.obj.quaternion.slerp(Tw.goalQ, k);
   const Br = tools.br;
