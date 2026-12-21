@@ -11,6 +11,8 @@
 - `kanji.js` … 漢字の線（`GLYPHS`）。KanjiVG から作ったデータ（CC BY-SA 3.0）
 - `hard.js` … 後から足した「まよう字」288字（足りない線・気をつける所・読み・部首・意味）。`tools/build_hard.py` が作る。`scenes.js` の後に読みこむ
 - `scenes.js` … 数値・難しさ（`DIFFS`）・患者（`CASES`）・熟語（`WORDS`）・双子（`TWINS`）・ことば
+- `member.js` … 月額メンバーのおまけ（限定の患者・急患・レントゲン・うそつき・模様がえ）の場面データとことば
+- `skins.js` … 模様がえで使う床の質感（たたみ・市松タイル）。模様がえを選んだ時だけ読みこむ。作り直しは `tools/build_skins.py`
 - `assets.js` … 木の床・かべ・木目の質感の画像を小さくして埋めこんだもの
 - `font.js` … 使う文字だけを取り出した書体
 - `audio.js` … 効果音を埋めこんだもの
@@ -28,13 +30,15 @@
 | しっくいのかべ（beige_wall_001） | [Poly Haven](https://polyhaven.com/a/beige_wall_001) | CC0 | できる |
 | 家具の木目（walnut_veneer） | [Poly Haven](https://polyhaven.com/a/walnut_veneer) | CC0 | できる |
 | 腰かべの板（brown_planks_05） | [Poly Haven](https://polyhaven.com/a/brown_planks_05) | CC0 | できる |
+| たたみ（tatami_mat）※模様がえ | [Poly Haven](https://polyhaven.com/a/tatami_mat) | CC0 | できる |
+| 市松タイル（checkered_pavement_tiles）※模様がえ | [Poly Haven](https://polyhaven.com/a/checkered_pavement_tiles) | CC0 | できる |
 | 書体 Klee One SemiBold | [The Klee Project Authors（フォントワークス）](https://github.com/fontworks-fonts/Klee) | SIL Open Font License 1.1 | できる（書体だけを売るのは不可。作りかえた物は元の名前を名のれないので `JiFont` という名前にしてある。`OFL.txt` をいっしょに置く） |
 | BGM「Hot Springs Town」 | 作者 Kistol、[OpenGameArt](https://opengameart.org/node/155383) | CC0 | できる（表示は不要。作者は「のせてもよい」と書いている）。音量を -20 LUFS にそろえた |
 | 効果音「Interface Sounds」から10個 | 作者 Kenney（[kenney.nl](https://kenney.nl/assets/interface-sounds)）。[Godot用にまとめた物](https://github.com/Calinou/kenney-interface-sounds)から取得 | CC0 | できる（表示は不要） |
-| 漢字の線の形（488字） | [KanjiVG](https://kanjivg.tagaini.net/)（© Ulrich Apel。[GitHub](https://github.com/KanjiVG/kanjivg)） | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | できる（**作者名の表示が必要**。作り変えたデータ `kanji.js` も同じライセンスで公開する） |
+| 漢字の線の形（495字） | [KanjiVG](https://kanjivg.tagaini.net/)（© Ulrich Apel。[GitHub](https://github.com/KanjiVG/kanjivg)） | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | できる（**作者名の表示が必要**。作り変えたデータ `kanji.js` も同じライセンスで公開する） |
 | three.js r160 | [three.js](https://threejs.org/) | MIT | できる（著作権の表示は `three.min.js` の中にある） |
 
-- 漢字の線（`kanji.js` の `GLYPHS`）は、KanjiVG の書き順データを `tools/build_kanji.py` でゲーム用に作り変えたもの（2026-12-13 から。前は手で書いていた）。`kanji.js` は手で直さず、道具を動かして作り直す：`python -I tools/build_kanji.py`。線の名前（id）は `tools/skeleton.json` から引きつぐ。元の488字ぶんは `tools/kvg/` にある。
+- 漢字の線（`kanji.js` の `GLYPHS`）は、KanjiVG の書き順データを `tools/build_kanji.py` でゲーム用に作り変えたもの（2026-12-13 から。前は手で書いていた）。`kanji.js` は手で直さず、道具を動かして作り直す：`python -I tools/build_kanji.py`。線の名前（id）は `tools/skeleton.json` から引きつぐ。元の495字ぶんは `tools/kvg/` にある。
 - 字を選ぶ時に `アプリ/漢字一覧/字医者用.csv` を「どの字とどの字が1本ちがいか」の手がかりとして見た。表そのものはゲームに入れていない（線・読み・せりふは全部このゲーム用に書いた）ので、表の決まり（CC BY-SA）はかからない。
 - 折れ・はねのある線は `t: 'k'`（`sK`）。点のならびで書き、`[x, y]` は角、`[x, y, 1]` は丸く曲がる所、終わり方は `'n'` はね／`'r'` はらい／なし＝とめ。こみ入った字は `THIN` で線を細くする。
 - 追加した字の患者・双子は、`scenes.js` の `REL_ADD`（1本足すと別の字）・`REL_V`（たての線の出方がちがう）・`TWINS_MORE`・`WORDS_MORE` から、起動の時に自動で作る。字を足す時は `GLYPHS`・`KANJI`・`FEEL` とこの表に1行ずつ足す。
@@ -110,3 +114,17 @@
 - 2026-12-18：答えが分かってしまう反応を3つやめた。①元からある線を抜いても「大事な線です」と言わない（よぶんな線を抜いた時と同じ反応）。②やさしい・ふつうでも、1本でも抜いたら「書き足す」を出す。③筆で書いた線は、書いた形のまま残す（足りない線の近くなら、その線として数える。前は正しい線にきれいに変わっていた）。
 - 2026-12-18：虫めがねの赤い点が乗っている線を、うっすら赤く光らせる（どの線でも光る）。ピンセットは選んだ線の上で待ち、画面のどこを引っぱっても抜ける（指を線まで動かさなくてよい）。長さを直す線（ふつう）は、これまでどおり、はしをつまむ。
 - 2026-12-18：「おとなも まよう字」に「横線が1本多い」患者を足した（91字。tools/build_hard.py が、横線がならぶ部分のいちばん広いすき間に1本足す）。足すと、となりの線とくっついて数えにくくなる字は tools/hard_groups.py の NO_EXTRA で外した。むずかしい・名医への道では、抜く患者と書き足す患者がだいたい半々で来る。
+
+## 月額メンバーのおまけ（2026-12-21）
+
+- 仕組みは入口サイトの共通ファイル（`gunhana-support.js`）。`window.GH_PERKS`（`index.html` の下の方）がおまけの表、`lvl()` が今の段。共通ファイルが読めない時は、無料の中身だけで動く。段が変わると `gh-member` の合図で `renderMember()` が最初の画面を描き直す。
+- 場面データは `member.js`、動きは `index.html` の「月額メンバーのおまけ」から下。**無料の患者の表（`CASES` など）には混ぜない**（患者の出方・乱数の順番・記録を変えないため）。
+- **おやつ（月550円）**：紹介状の患者（`GUESTS` 10人。1回5人ずつ、2回で全員）／模様がえ2つ（月夜のお座敷・雪の日の洋館。保存は `jiisha_skin`）／まとめの紙に「★ サポーター」。
+- **ごはん（月1,100円）**：新しい種類の患者3つ。どれも評判がなくなるまで続き、記録は `jiisha_ex_best_<id>`（無料の `jiisha_best_<id>` とは別）。
+  - 急患（`kyukan`）：2〜3人がいっしょに来て、墨がもれていく。正しく診ると、余った墨の半分が、残りの人へ行く。時間は `EXTRA` の `ink`（秒）・`inkStep`・`inkMin`。
+  - レントゲン（`xray`）：ほうたいで字が見えない。フィルムで撮った所だけ見えて、治療できる。1人診るごとにフィルムがもどる（正しい時2枚・まちがい1枚）。
+  - うそつき（`uso`）：別の字を名のる。3つの質問のうち2つまで聞ける。うその答えは1つだけで、名のった字の答えになる。うそをつく時は目がおよぐ。
+- **ごちそう（月3,300円）**：月に1つ、患者にする漢字のリクエスト。もらった字は `GUESTS` と同じ形で1行足す。
+- 足した7字（全・句・斤・仲・問・因・凹）は KanjiVG から。`tools/more_chars.txt` と `tools/kvg/` に足してある。
+- 字を足したり文を変えたりしたら、書体を作り直す（`build_font.py` は `member.js` も見る）。
+- 最初の画面とまとめの画面は、低い画面だと指で上下に動かせる。
