@@ -240,7 +240,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #140d08; fon
 <script src="three.min.js"></script>
 <script src="assets.js?v=20261205a"></script>
 <script src="font.js?v=20261221a"></script>
-<script src="audio.js?v=20261205a"></script>
 <script src="kanji.js?v=20261221a"></script>
 <script src="scenes.js?v=20261218d"></script>
 <script src="hard.js?v=20261218d"></script>
@@ -258,12 +257,17 @@ const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 /* ---------- 音 ----------
    効果音は audio.js（Kenney、CC0）、BGM は bgm.mp3（Kistol、CC0）。
    その場で作るのは、せりふの声（患者ごとに高さを変える）・点を引っぱる音（引く強さで高さが変わる）・戸・時計だけ。 */
-const AU = { ctx: null, master: null, muted: false, buf: {}, bgm: null };
+const AU = { ctx: null, master: null, muted: false, buf: {}, dec: {}, bgm: null };
 try { AU.muted = localStorage.getItem('ji-isha-mute') === '1'; } catch (e) {}
 function auInit() {
   if (AU.ctx) { if (AU.ctx.state === 'suspended') AU.ctx.resume(); return; }
   try { const A = window.AudioContext || window.webkitAudioContext; AU.ctx = new A(); AU.master = AU.ctx.createGain(); AU.master.gain.value = AU.muted ? 0 : 0.45; AU.master.connect(AU.ctx.destination); } catch (e) { AU.ctx = null; return; }
-  if (typeof SOUNDS !== 'undefined') for (const k in SOUNDS) { try { const bin = atob(SOUNDS[k]), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); AU.ctx.decodeAudioData(u8.buffer, b => { AU.buf[k] = b; }, () => {}); } catch (e) {} }
+  auDecode();
+}
+// 効果音（audio.js）は、最初の画面が出てから読みこむ（はじめの読みこみを軽くする）。読みこみが後になっても、ここで音にする
+function auDecode() {
+  if (!AU.ctx || typeof SOUNDS === 'undefined') return;
+  for (const k in SOUNDS) if (!AU.dec[k]) { AU.dec[k] = 1; try { const bin = atob(SOUNDS[k]), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); AU.ctx.decodeAudioData(u8.buffer, b => { AU.buf[k] = b; }, () => {}); } catch (e) {} }
 }
 function play(name, v, rate, delay) {
   if (!AU.ctx || !AU.buf[name]) return false; const s = AU.ctx.createBufferSource(), g = AU.ctx.createGain();
@@ -695,6 +699,8 @@ function bigStamp(text, bad) { clearTimeout(banner.t); const el = $('big'); el.c
 // 難しさに合わせて、今日の患者をえらぶ（同じ字は1回だけ。遊ぶたびに変わる）
 function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function lostBase(p) { return GLYPHS[p.def.glyph].some(b => !p.strokes.some(q => q.id === b.id)) && p.removed.length > 0; }
+// 長さを直すだけの患者（よぶんな線も、足りない線もない）
+const lenCase = c => c.sick && c.lv < 4 && !c.sick.add && !c.sick.del && !!(c.sick.half || c.sick.vend);
 function pickPatients(d) {
   const out = [], used = {};
   const take = (pool, n) => { for (const c of shuffle(pool)) { if (n <= 0) break; if (used[c.glyph]) continue; used[c.glyph] = 1; out.push(c); n--; } };
@@ -702,7 +708,10 @@ function pickPatients(d) {
   for (const nd of d.need) take(CASES.filter(c => c.sick && c.lv === nd[0]), nd[1]);
   take(CASES.filter(c => !c.sick && fit(c)), d.healthy[0] + Math.floor(Math.random() * (d.healthy[1] - d.healthy[0] + 1)));
   const rest = d.n - (d.word || 0) - out.length, sick = CASES.filter(c => c.sick && c.lv <= d.lv && fit(c));
-  if (d.hardOnly) { const na = Math.floor(rest / 2) + (rest % 2 && Math.random() < 0.5 ? 1 : 0); take(sick.filter(c => c.sick.add), na); }   // むずかしい：抜く患者と書き足す患者を、だいたい半々に
+  if (d.hardOnly) {   // むずかしい：抜く・長さを直す・書き足すが、だいたい3分の1ずつ（長さを直す患者は、ふつうの「未・末」などを使う）
+    const k = [0, 1, 2].map(() => Math.floor(rest / 3)); for (const i of shuffle([0, 1, 2]).slice(0, rest % 3)) k[i]++;
+    take(sick.filter(c => c.sick.add), k[0]); take(CASES.filter(lenCase), k[1]);
+  }
   take(d.hardOnly ? sick.filter(c => !c.sick.add) : sick, d.n - (d.word || 0) - out.length);
   const ws = shuffle(WORDS.filter(w => w.auto)); for (let k = 0; k < (d.word || 0); k++) out.push(wordCase(ws[k]));   // 二人づれ（熟語）
   return shuffle(out);
@@ -820,7 +829,8 @@ function genEndless() {
   const hard = i >= d.warm && Math.random() < (d.hardRate || 0);
   const fine = st && i > 0 && i % st === 0 ? 1 : d.fineStep ? (d.fineStart || 1) + Math.floor(i / d.fineStep) : 9;   // ボスの次の1人は、軽い患者で一息
   let pool = CASES.filter(c => (healthy ? !c.sick : c.sick && (hard || c.lv <= lv) && (c.fine || 1) <= fine) && (c.lv === 4) === hard && !S.recent.includes(c.glyph));
-  if (hard && !healthy) { const want = Math.random() < 0.5, sub = pool.filter(c => !!c.sick.add === want); if (sub.length) pool = sub; }   // おとなも迷う字：抜く患者と書き足す患者を、だいたい半々に
+  if (hard && !healthy) {   // おとなも迷う字：抜く・長さを直す・書き足すが、だいたい3分の1ずつ
+    const r = Math.floor(Math.random() * 3), sub = r === 1 ? CASES.filter(c => lenCase(c) && !S.recent.includes(c.glyph)) : pool.filter(c => !!c.sick.add === (r === 0)); if (sub.length) pool = sub; }
   const c = pool[Math.floor(Math.random() * pool.length)]; S.recent.push(c.glyph); if (S.recent.length > 4) S.recent.shift(); return c;
 }
 function kanjiNum(n) { const k = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九']; if (n >= 100) return (n >= 200 ? k[Math.floor(n / 100) % 10] : '') + '百' + (n % 100 ? kanjiNum(n % 100) : ''); return n < 10 ? k[n] : (n < 20 ? '' : k[Math.floor(n / 10)]) + '十' + k[n % 10]; }
@@ -1159,12 +1169,17 @@ let last = performance.now(), pendSign = 1;
 // 重い端末では、画面の細かさ→影の細かさ→虫めがねの細かさ、の順に自動で1段ずつ下げる
 const perf = { t: 0, n: 0, level: 0, ratio: Math.min(window.devicePixelRatio || 1, MOBILE ? 1.5 : 2), sun: null };
 function perfStep(raw) {
-  if (document.hidden || S.phase === 'title' || raw <= 0) return; perf.t += raw; perf.n++;
-  if (perf.t < 2) return; const avg = perf.t / perf.n; perf.t = 0; perf.n = 0;
-  if (avg < 1 / 40 || perf.level >= 4) return; perf.level++;
-  if (perf.level === 1 || perf.level === 3) { perf.ratio = Math.max(1, perf.ratio - (perf.level === 1 ? 0.5 : 0.25)); renderer.setPixelRatio(perf.ratio); renderer.setSize(innerWidth, innerHeight, false); }
-  else if (perf.level === 2 && perf.sun) { renderer.shadowMap.type = THREE.PCFShadowMap; perf.sun.shadow.mapSize.set(1024, 1024); if (perf.sun.shadow.map) { perf.sun.shadow.map.dispose(); perf.sun.shadow.map = null; } scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
-  else if (perf.level === 4) lensRT.setSize(192, 192);
+  // 最初の画面から測る。はじめの1回は早めに（0.8秒）、重い時は2段いっぺんに下げる（最初の数秒が重いままにならないように）
+  if (document.hidden || raw <= 0 || raw > 0.5) return; perf.t += raw; perf.n++;
+  if (perf.t < (perf.k ? 1.5 : 0.8)) return; const avg = perf.t / perf.n; perf.t = 0; perf.n = 0; perf.k = (perf.k || 0) + 1;
+  if (avg < 1 / 40 || perf.level >= 4) return;
+  for (let n = avg > 1 / 24 ? 2 : 1; n > 0 && perf.level < 4; n--) perfLevel(++perf.level);
+}
+function perfLevel(lv) {
+  if (lv === 1 || lv === 3) { perf.ratio = Math.max(1, perf.ratio - (perf.level === 1 ? 0.5 : 0.25)); renderer.setPixelRatio(perf.ratio); renderer.setSize(innerWidth, innerHeight, false); }
+  else if (lv === 2 && perf.sun && !(renderer.shadowMap.type === THREE.PCFShadowMap && perf.sun.shadow.mapSize.x <= 1024)) {   // スマホは最初からこの形なので、作り直さない（作り直すと、一瞬止まる）
+    renderer.shadowMap.type = THREE.PCFShadowMap; perf.sun.shadow.mapSize.set(1024, 1024); if (perf.sun.shadow.map) { perf.sun.shadow.map.dispose(); perf.sun.shadow.map = null; } scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
+  else if (lv === 4) lensRT.setSize(192, 192);
 }
 function frame(now) { requestAnimationFrame(frame); tick(now); }
 function tick(now) {
@@ -1521,6 +1536,7 @@ loadFont().then(() => {
   // はじめの1人目で引っかからないように、患者と虫めがねの絵の準備を先にすませておく
   try { const w = makePatient(buildCase(CASES[0]).members[0], 0); drawCard(w); camera.position.copy(cam.pos); camera.lookAt(cam.tgt); camera.updateMatrixWorld(); renderer.compile(scene, camera); tools.lens.view.visible = true; renderer.setRenderTarget(lensRT); renderer.render(scene, camera); renderer.setRenderTarget(null); tools.lens.view.visible = false; scene.remove(w.g); w.tx.dispose(); } catch (e) {}
   S.ready = true; renderMember(); requestAnimationFrame(frame);
+  setTimeout(() => { const a = document.createElement('script'); a.src = 'audio.js?v=20261223a'; a.onload = auDecode; document.body.appendChild(a); }, 300);
 });
 
 // 確認用
