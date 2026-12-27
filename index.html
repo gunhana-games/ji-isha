@@ -189,6 +189,82 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #140d08; fon
 </style>
 </head>
 <body>
+<!-- 遊び方とコツここから（tools/howto/add.py が入れる） -->
+<style>
+#gh-howto,#gh-howto *{all:revert;box-sizing:border-box;}
+#gh-howto{--p:#fffaf2;--t:#3a332c;--a:#b9520c;--l:#ecd9c3;position:fixed;inset:0;margin:auto;width:min(92vw,520px);max-width:none;height:fit-content;max-height:86vh;max-height:86dvh;padding:0;border:0;border-radius:18px;background:var(--p);color:var(--t);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;box-shadow:0 12px 50px rgba(0,0,0,.45);font:400 15px/1.75 "Hiragino Sans","Yu Gothic UI","Noto Sans JP",Meiryo,sans-serif;letter-spacing:0;text-align:left;text-shadow:none;writing-mode:horizontal-tb;cursor:auto;user-select:text;-webkit-user-select:text;}
+#gh-howto.dark{--p:#1d1a18;--t:#e8e0d4;--a:#e2a765;--l:#453c33;}
+#gh-howto::backdrop{background:rgba(0,0,0,.6);}
+#gh-howto .hd{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 10px 10px 20px;background:var(--p);border-bottom:1px solid var(--l);}
+#gh-howto h2{margin:0;font-size:18px;line-height:1.4;font-weight:800;}
+#gh-howto .bd{padding:14px 20px 20px;}
+#gh-howto h3{margin:18px 0 6px;font-size:16px;line-height:1.4;font-weight:800;color:var(--a);}
+#gh-howto p{margin:0;}
+#gh-howto ol,#gh-howto ul{margin:0;padding-left:1.5em;}
+#gh-howto li{margin:0 0 7px;}
+#gh-howto li::marker{color:var(--a);font-weight:800;}
+#gh-howto a{color:var(--a);font-weight:700;}
+#gh-howto .more{margin-top:14px;}
+#gh-howto button{font:800 15px/1 "Hiragino Sans","Yu Gothic UI","Noto Sans JP",Meiryo,sans-serif;color:var(--t);cursor:pointer;touch-action:manipulation;}
+#gh-howto .x{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:none;font-size:22px;}
+#gh-howto .ok{display:block;width:100%;height:48px;margin-top:18px;border:2px solid var(--a);border-radius:999px;background:none;color:var(--a);}
+#gh-howto button:focus-visible,#gh-howto a:focus-visible{outline:3px solid var(--a);outline-offset:2px;}
+#gh-howto:focus{outline:none;}
+a.gh-howto-open{cursor:pointer;white-space:nowrap;}
+</style>
+<dialog id="gh-howto" tabindex="-1" aria-labelledby="gh-howto-h">
+<div class="hd"><h2 id="gh-howto-h">遊び方とコツ</h2><button type="button" class="x" aria-label="とじる">✕</button></div>
+<div class="bd">
+<p>漢字の町医者になって、顔と手足のある漢字の患者を診るゲームです。よぶんな線や足りない線を見つけて治します。どこも悪くない患者もまざっています。</p>
+<h3>遊び方</h3>
+<ol>
+  <li>難しさを選び、患者が来たら「診察する」を押します。虫めがねは、指かマウスで押したまま動かします。</li>
+  <li>悪い線に虫めがねを合わせて「ここが悪い」を押します。点は引っぱると抜けます。横やたての線は、はしで長さを直し、まん中を引っぱって抜きます。</li>
+  <li>足りない線は「書き足す」で書きます。治したら「治療おわり」、悪い所がなければ「健康です」を押します。</li>
+  <li>見落としや、まちがった治療で「評判」がへり、なくなると閉院です。</li>
+  <li>練習の3つは、患者5人で終わります。「名医への道」と「大いそがし」は、評判がなくなるまで続きます。</li>
+</ol>
+<h3>コツ</h3>
+<ul>
+  <li>健康な字をこわすと、評判が2つへります。見落としは1つなので、自信がない時は、むりに抜かないほうが軽くすみます。</li>
+  <li>線をまちがえて抜いても、すぐには教えてくれません。「治療おわり」の前なら「1つもどす」で直せます。</li>
+  <li>健康な横線やたて線を「ここが悪い」と指すだけでも、評判がへります。今ねらっている線は赤くなるので、押す前に見ましょう。</li>
+  <li>1か所治しても、すぐ終わらせず、字の全体を見直します。二人で来た時は「となりを見る」で、もう1人も診ます。</li>
+  <li>「大いそがし」は、待合室がいっぱいになると評判がへります。診断メモを読む間は待ち時間が止まるので、そこで休めます。</li>
+  <li>「名医への道」で見落とした患者は、あとでもどってくることがあります。その時に治すと、評判が1つもどります。</li>
+</ul>
+<p class="more"><a href="https://gunhana.com/games/ji-isha.html" target="_blank" rel="noopener">このゲームのくわしい紹介を読む</a></p>
+<button type="button" class="ok">とじる</button>
+</div>
+</dialog>
+<script>
+(function () {
+  var d = document.getElementById('gh-howto');
+  function near(e, s) { return e.target && e.target.closest && e.target.closest(s); }
+  function open() {
+    if (d.open) return;
+    if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+    d.focus(); d.scrollTop = 0;   // ✕ に印が付いたままだと、スペースキーで閉じてしまう
+    if (window.ghTrack) window.ghTrack('howto');
+  }
+  function close() { if (d.close) d.close(); else d.removeAttribute('open'); }
+  ['pointerdown', 'pointermove', 'pointerup', 'mousedown', 'mousemove', 'mouseup', 'touchstart', 'touchmove', 'touchend', 'wheel', 'keydown', 'keyup', 'click'].forEach(function (t) {
+    addEventListener(t, function (e) {
+      var btn = near(e, '.gh-howto-open');
+      if (!d.open && (!btn || /move|wheel/.test(t))) return;
+      e.stopImmediatePropagation();
+      if (!d.open) {
+        if (t === 'click' || (t === 'keydown' && e.key === ' ')) { e.preventDefault(); open(); }
+      } else if (t === 'click') {
+        if (btn) e.preventDefault();
+        else if (e.target === d) { var r = d.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close(); }
+        else if (near(e, '#gh-howto button')) close();
+      }
+    }, { capture: true, passive: false });
+  });
+})();
+</script>
+<!-- 遊び方とコツここまで -->
 <canvas id="c"></canvas>
 <svg width="0" height="0" style="position:absolute"><filter id="ink" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.5" result="d"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -9 6.3" result="m"/><feComposite in="d" in2="m" operator="in"/></filter></svg>
 <div id="ui">
@@ -222,14 +298,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #140d08; fon
     <div class="exL" id="skL"></div>
     <div id="skins"></div>
     <div id="memNote" aria-live="polite"></div>
-    <div class="links"><a class="more-games" href="https://gunhana.com/">ほかのゲームも遊ぶ</a></div>
+    <div class="links"><a class="more-games gh-howto-open" href="#gh-howto">遊び方とコツ</a><a class="more-games" href="https://gunhana.com/">ほかのゲームも遊ぶ</a></div>
     <div data-gh-member></div>
   </div>
   <div id="sum" class="cover">
     <div class="sheet paper"><div id="supMark" hidden></div><h2 id="sumT"></h2><div id="rows"></div><div id="sumrep"></div><div id="rank"><span id="rankL"></span><b id="rankV"></b></div><div id="sumnote"></div></div>
     <div id="sumBtns"><button class="btn" id="shareBtn"></button><button class="btn shu" id="againBtn"></button></div>
     <div class="links">
-      <a class="more-games" href="https://gunhana.com/">ほかのゲームも遊ぶ</a>
+      <a class="more-games gh-howto-open" href="#gh-howto">遊び方とコツ</a><a class="more-games" href="https://gunhana.com/">ほかのゲームも遊ぶ</a>
       <a class="author-x" href="https://x.com/gunhana_games" target="_blank" rel="noopener">作者のX</a>
     </div>
     <div data-gh-support></div>
