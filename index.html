@@ -991,6 +991,8 @@ function genEndless() {
   const hard = i >= d.warm && Math.random() < (d.hardRate || 0);
   const fine = st && i > 0 && i % st === 0 ? 1 : d.fineStep ? (d.fineStart || 1) + Math.floor(i / d.fineStep) : 9;   // ボスの次の1人は、軽い患者で一息
   let pool = CASES.filter(c => (healthy ? !c.sick : c.sick && (hard || c.lv <= lv) && (c.fine || 1) <= fine) && (c.lv === 4) === hard && !S.recent.includes(c.glyph));
+  if (!pool.length) {   // 軽い患者がいない時（おとなも迷う字は、どれも細かい）は、いちばん軽い物から選ぶ
+    const all = CASES.filter(c => (healthy ? !c.sick : c.sick && (hard || c.lv <= lv)) && (c.lv === 4) === hard && !S.recent.includes(c.glyph)), min = Math.min(...all.map(c => c.fine || 1)); pool = all.filter(c => (c.fine || 1) === min); }
   if (hard && !healthy) {   // おとなも迷う字：抜く・長さを直す・書き足すが、だいたい3分の1ずつ
     const r = Math.floor(Math.random() * 3), sub = r === 1 ? CASES.filter(c => lenCase(c) && !S.recent.includes(c.glyph)) : pool.filter(c => !!c.sick.add === (r === 0)); if (sub.length) pool = sub; }
   const c = pool[Math.floor(Math.random() * pool.length)]; S.recent.push(c.glyph); if (S.recent.length > 4) S.recent.shift(); return c;
