@@ -1012,8 +1012,8 @@ function nextPatient() {
   if (S.idx >= S.list.length || S.rep <= 0) return showSummary();
   const c = S.case = S.list[S.idx];
   const gn = c.members.length, gap = gn > 2 ? C.groupGap : C.pairGap, gx = gn > 2 ? C.pairGap / 2 - (gn - 1) * gap / 2 : 0;
-  S.group = c.members.map((m, i) => { const q = makePatient(m, i, gx + i * gap); q.delay = i * 0.3; return q; }); P = S.group[0]; S.twinPick = !!c.twin; S.span = gn > 2 ? [S.group[0].sit.x, S.group[gn - 1].sit.x] : null;   // 三つ子で本人だけ残っても、画面は全員ぶんの広さのまま anim.stools.forEach((s, i) => { s.visible = i < gn; s.position.x = SEAT.x + gx + i * gap; });
-  if (c.er) anim.stools.forEach((s, i) => { s.visible = i < gn; s.position.x = SEAT.x + gx + i * gap; });
+  S.group = c.members.map((m, i) => { const q = makePatient(m, i, gx + i * gap); q.delay = i * 0.3; return q; }); P = S.group[0]; S.twinPick = !!c.twin; S.span = gn > 2 ? [S.group[0].sit.x, S.group[gn - 1].sit.x] : null;   // 三つ子で本人だけ残っても、画面は全員ぶんの広さのまま
+  anim.stools.forEach((s, i) => { s.visible = i < gn; s.position.x = SEAT.x + gx + i * gap; });
   if (c.boss) { banner(T.bossHead, T.bossIn[c.boss], true); SFX.stamp(); SFX.knock(); } else if (came) { banner(T.bossIn.dantai, '', true); SFX.stamp(); SFX.knock(); }
   S.phase = 'enter'; S.t = 0; setView(viewNormal()); SFX.door(); renderStage();
 }
