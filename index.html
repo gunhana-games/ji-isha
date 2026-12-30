@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<script src="lang/lang.js?v=4fd751f"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>字医者 — 漢字の町医者</title>
 <meta name="description" content="漢字の患者を診る、町医者のゲーム。虫めがねで診て、悪い所を見つけて治す。">
@@ -186,6 +187,18 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #140d08; fon
 @media (orientation: landscape) and (min-width: 700px) { #pots { left: 16px; right: auto; top: calc(188px + env(safe-area-inset-top)); width: 250px; flex-wrap: wrap; justify-content: flex-start; } }
 @media (orientation: portrait) and (max-height: 720px) { #sign { font-size: 46px; padding: 18px 10px 14px; } .cover { gap: 10px; } }
 @media (max-height: 520px) { #sign { font-size: 56px; padding: 14px 10px; } .cover { gap: 10px; } }
+/* 言葉の切りかえ：字の間を広くあける見た目は日本語用。横書きの言葉は、縦書きの所も横にする */
+.jg, html:not(:lang(ja)) #memo .m-g { font-family: 'JiFontJa', var(--font); }
+html:lang(en) :is(#plate, #sub, #smp, #chalL, #wait, #stage, #kstage, #rep span.l, #karte .k-h, #karte .k-n, #karte .k-n small, #tip, #memo .m-h, #memo dt, .sub, .btn, .btn small, #rank, #rank b, #sum h2, .row .who, #sumrep, #sumnote, .more-games, .author-x, .exL, .exb, .exb small, .tag, #memNote, #supMark) { letter-spacing: .01em; text-indent: 0; }
+html:lang(ko) :is(#plate, #sub, #smp, #chalL, #karte .k-h, #karte .k-n, #memo .m-h, .btn, #rank, #rank b, #sum h2, #sumrep, .exL) { letter-spacing: .04em; text-indent: 0; word-break: keep-all; }
+html:lang(en) :is(.stamp, #sign), html:lang(ko) .stamp { writing-mode: horizontal-tb; }
+#title [data-gh-lang] { position: absolute; left: 12px; top: calc(8px + env(safe-area-inset-top)); }
+html:lang(en) #title { padding-top: calc(52px + env(safe-area-inset-top)); }
+html:lang(en) #sign { font-size: min(9.5vh, 12vw, 88px); letter-spacing: .02em; padding: 14px 20px 18px; white-space: nowrap; }
+@media (max-width: 480px) { html:lang(en) #top { gap: 7px; } html:lang(en) #plate { font-size: 14px; padding: 5px 9px 6px; } html:lang(en) #rep { gap: 3px; padding: 5px 8px; } html:lang(en) #rep span.l { font-size: 11px; } }
+html:not(:lang(ja)) .row .what span { white-space: pre-line; } html:not(:lang(ja)) .row .who { font-size: 17px; min-width: 3em; letter-spacing: .01em; line-height: 1.25; } .row.long { flex-wrap: wrap; row-gap: 0; } .row.long .who { flex: 0 0 100%; }
+html:not(:lang(ja)) #rank { flex-wrap: wrap; gap: 2px 12px; } html:not(:lang(ja)) #rank > * { white-space: nowrap; } html:lang(en) .row { gap: 9px; } html:lang(en) .row .stamp { font-size: 13px; padding: 2px 5px 4px; }
+html:lang(en) .stamp, html:lang(ko) .stamp { white-space: nowrap; letter-spacing: .02em; padding: 3px 8px 5px; }
 </style>
 </head>
 <body>
@@ -374,6 +387,7 @@ a.gh-howto-open{cursor:pointer;white-space:nowrap;}
   <div id="title" class="cover on">
     <div id="sign"></div>
     <div id="sub"></div>
+    <div data-gh-lang></div>
     <div id="smp"></div>
     <div id="diffs"></div>
     <div data-gh-notice></div>
@@ -409,6 +423,20 @@ a.gh-howto-open{cursor:pointer;white-space:nowrap;}
 <script>
 'use strict';
 const C = CFG, G = C.gfx, T = TEXT;
+// ほかの言語（lang/）の時だけ使う。日本語の時は LX = false で、何も変わらない
+//   名前・読み・意味・部首は「字:名前」などの形で辞書から引いて、先に表ごと入れかえておく（「くち」が名前にも意味にも出るため）
+const LX = !!window.ghLang && ghLang.id !== 'ja', EN = LX && ghLang.id === 'en', tr = LX ? ghLang.T : s => s;
+if (LX) {
+  for (const c in KANJI) { const k = KANJI[c]; k.name = tr(c + ':名前'); k.hint = tr(c + ':意味'); if (k.grade) k.grade = tr('学年:' + k.grade); }
+  for (const c in INFO) INFO[c] = [tr(c + ':読み'), tr('部首:' + INFO[c][1]), tr(c + ':意味')];
+  for (const w of WORDS) { w.name = tr(w.word + ':読み'); w.hint = tr(w.word + ':意味'); }
+  for (const w of WORDS_MORE.concat(YOJI)) { w[1] = tr(w[0] + ':読み'); w[2] = tr(w[0] + ':意味'); }
+  for (const id of ['kname', 'khint', 'bubble', 'memo']) document.getElementById(id).setAttribute('data-no-lang', '');   // ここは、組み立てる時に訳しおわっている
+}
+// 文の中で「 」に入った漢字は、日本の字の形で見せる（中国語の書体だと、形がちがう字がある）
+const jg = s => String(s).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch])).replace(/([“'])([\u3400-\u9fff]{1,4})(?=[”'])/g, (m, q, w) => [...w].every(c => KANJI[c]) ? q + '<span class="jg">' + w + '</span>' : m);
+// せりふを n 文字目まで出す。ほかの言語では、残りも見えない形で置いて、とちゅうで行が変わらないようにする
+function talkTo(s, n) { const b = $('bubble'); if (!LX) { b.textContent = s.slice(0, n); return; } b.innerHTML = jg(s.slice(0, n)) + (n < s.length ? '<span style="visibility:hidden">' + jg(s.slice(n)) + '</span>' : ''); }
 const MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const $ = id => document.getElementById(id);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -852,8 +880,8 @@ const ICON = { tw: 'M6 3l6 14M18 3l-6 14M12 17v4', br: 'M20 4l-8.5 8.5M9.5 13.5c
 // ボタンの決まり：朱色＝決める・進む（1つだけ）／紙色＝道具・その他／小さい丸（sub）＝もどす・となりを見る
 function setButtons(list) { const b = $('btns'), u = $('subs'); b.innerHTML = ''; u.innerHTML = ''; for (const it of list) { const e = document.createElement('button'); e.className = it.sub ? 'sub' + (it.cls || '') : 'btn' + (it.shu ? ' shu' : '') + (it.decide ? ' decide' : ''); if (it.icon) e.innerHTML = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICON[it.icon] + '"/></svg>'; e.appendChild(document.createTextNode(it.label)); e.addEventListener('click', (ev) => { ev.stopPropagation(); auInit(); SFX.pick(); it.fn(); }); (it.sub ? u : b).appendChild(e); } }
 function setTip(s) { const t = $('tip'); if (!s) { t.classList.remove('on'); return; } t.textContent = s; t.classList.add('on'); }
-function say(text, emo, done) { const b = $('bubble'); b.classList.add('on'); S.typing = { text, i: 0, t: 0, done, emo: emo || 'talk' }; b.textContent = ''; setEmo(emo && emo !== 'talk' ? emo : 'talk'); }
-function finishTyping() { const ty = S.typing; if (!ty) return; $('bubble').textContent = ty.text; S.typing = null; if (P) { P.mouth = 0; if (ty.emo === 'talk') setEmo('idle'); P.dirty = true; } if (ty.done) ty.done(); }
+function say(text, emo, done) { text = tr(text); const b = $('bubble'); b.classList.add('on'); S.typing = { text, i: 0, t: 0, done, emo: emo || 'talk' }; talkTo(text, 0); setEmo(emo && emo !== 'talk' ? emo : 'talk'); }
+function finishTyping() { const ty = S.typing; if (!ty) return; talkTo(ty.text, ty.text.length); S.typing = null; if (P) { P.mouth = 0; if (ty.emo === 'talk') setEmo('idle'); P.dirty = true; } if (ty.done) ty.done(); }
 function hush() { $('bubble').classList.remove('on'); S.typing = null; }
 function bigStamp(text, bad) { clearTimeout(banner.t); const el = $('big'); el.className = ''; el.innerHTML = '<span class="stamp slam' + (bad ? ' bad' : '') + '">' + text + '</span>'; void el.offsetWidth; el.classList.add('on'); $('kstamp').innerHTML = '<span class="stamp slam' + (bad ? ' bad' : '') + '">' + text + '</span>'; SFX.stamp(); S.shake = Math.max(S.shake, 0.012); setTimeout(() => el.classList.add('out'), 1100); }
 
@@ -959,8 +987,8 @@ function twinCase(pair) {
 // ボス：四字熟語の四人づれ。1〜2人が病気
 function yojiCase(y) {
   const ch = [...y[0]], sick = ch.map(() => null), notes = [], want = Math.random() < 0.5 ? 1 : 2; let k = 0;
-  for (const i of shuffle([0, 1, 2, 3])) { if (k >= want) break; const pool = CASES.filter(c => c.glyph === ch[i] && c.sick); if (!pool.length) continue; const b = pool[Math.floor(Math.random() * pool.length)]; sick[i] = b.sick; if (!notes.includes(b.note)) notes.push(b.note); k++; }
-  return { word: y[0], name: y[1], hint: y[2], boss: 'yoji', sick, talk: T.yojiTalk, note: notes.join('／') || T.noteYojiOk.replace('{w}', y[0]) };
+  for (const i of shuffle([0, 1, 2, 3])) { if (k >= want) break; const pool = CASES.filter(c => c.glyph === ch[i] && c.sick); if (!pool.length) continue; const b = pool[Math.floor(Math.random() * pool.length)]; sick[i] = b.sick; const nt = tr(b.note); if (!notes.includes(nt)) notes.push(nt); k++; }
+  return { word: y[0], name: y[1], hint: y[2], boss: 'yoji', sick, talk: T.yojiTalk, note: notes.join(LX ? '\n' : '／') || T.noteYojiOk.replace('{w}', y[0]) };
 }
 // ボス：見たことはあるが書けない字。はなれた2か所の短い線（点・短い横線）が足りない
 function nanjiCase(g) {
@@ -971,7 +999,7 @@ function nanjiCase(g) {
 // ボス：三つ子。本人を1人えらぶ
 function tripCase(tri) {
   const real = Math.floor(Math.random() * tri.length), k = KANJI[tri[real]], fakes = tri.filter((c, i) => i !== real);
-  return { twin: true, boss: 'mitsugo', real, name: k.name, hint: k.hint, grade: k.grade, sickAny: false, fake: fakes.join('」と「'), members: tri.map(ch => memberDef(ch, null)),
+  return { twin: true, boss: 'mitsugo', real, name: k.name, hint: k.hint, grade: k.grade, sickAny: false, fake: fakes.join(LX ? { en: '” and “', zh: '”“', ko: "', '" }[ghLang.id] : '」と「'), members: tri.map(ch => memberDef(ch, null)),
     talk: T.mitsugoTalk.replace(/\{name\}/g, k.name), home: T.twinHome, note: '「' + tri.join('」「') + '」は、そっくりな別の字' };
 }
 function bossCase(kind) { const pick = a => a[Math.floor(Math.random() * a.length)]; return kind === 'yoji' ? yojiCase(pick(YOJI)) : kind === 'nanji' ? nanjiCase(pick([...NANJI])) : tripCase(pick(TRIPLETS)); }
@@ -997,7 +1025,7 @@ function genEndless() {
     const r = Math.floor(Math.random() * 3), sub = r === 1 ? CASES.filter(c => lenCase(c) && !S.recent.includes(c.glyph)) : pool.filter(c => !!c.sick.add === (r === 0)); if (sub.length) pool = sub; }
   const c = pool[Math.floor(Math.random() * pool.length)]; S.recent.push(c.glyph); if (S.recent.length > 4) S.recent.shift(); return c;
 }
-function kanjiNum(n) { const k = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九']; if (n >= 100) return (n >= 200 ? k[Math.floor(n / 100) % 10] : '') + '百' + (n % 100 ? kanjiNum(n % 100) : ''); return n < 10 ? k[n] : (n < 20 ? '' : k[Math.floor(n / 10)]) + '十' + k[n % 10]; }
+function kanjiNum(n) { if (LX) return String(n); const k = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九']; if (n >= 100) return (n >= 200 ? k[Math.floor(n / 100) % 10] : '') + '百' + (n % 100 ? kanjiNum(n % 100) : ''); return n < 10 ? k[n] : (n < 20 ? '' : k[Math.floor(n / 10)]) + '十' + k[n % 10]; }
 function nextPatient() {
   for (const q of S.group.concat(S.ghosts)) { scene.remove(q.g); q.tx.dispose(); } S.group = []; S.ghosts = []; P = null;
   S.span = null; anim.stools.forEach((s, i) => { s.visible = i === 0; s.position.x = SEAT.x; });
@@ -1131,9 +1159,9 @@ function finish(kind, line, emo, o) {
 // 三人・四人づれの診断メモは、病気だった字（三つ子は本人）だけ出す
 // 結果画面の診断メモ：今回なにがちがっていたか（正しくはどうか）と、その字の読み・部首・意味
 function showMemo() {
-  const c = S.case, el = $('memo'), esc = t => String(t).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch])), seen = {};
-  let h = '<div class="m-h">' + T.memoTitle + '</div><div class="m-n">' + esc(c.sickAny ? (c.note || '') : T.memoOk) + (!c.sickAny && c.note ? '<br>' + esc(c.note) : '') + '</div>', n = 0;
-  for (const m of (c.members.length > 2 ? c.members.filter((q, i) => c.twin ? i === c.real : q.sick) : c.members)) { const f = INFO[m.glyph]; if (!f || seen[m.glyph]) continue; seen[m.glyph] = 1; n++; h += '<div class="m-r"><div class="m-g">' + m.glyph + '</div><dl><dt>' + T.memoYomi + '</dt><dd>' + esc(f[0]) + '</dd><dt>' + T.memoBushu + '</dt><dd>' + esc(f[1]) + '</dd><dt>' + T.memoImi + '</dt><dd>' + esc(f[2]) + '</dd></dl></div>'; }
+  const c = S.case, el = $('memo'), esc = t => jg(tr(t)), seen = {};
+  let h = '<div class="m-h">' + tr(T.memoTitle) + '</div><div class="m-n">' + esc(c.sickAny ? (c.note || '') : T.memoOk) + (!c.sickAny && c.note ? '<br>' + esc(c.note) : '') + '</div>', n = 0;
+  for (const m of (c.members.length > 2 ? c.members.filter((q, i) => c.twin ? i === c.real : q.sick) : c.members)) { const f = INFO[m.glyph]; if (!f || seen[m.glyph]) continue; seen[m.glyph] = 1; n++; h += '<div class="m-r"><div class="m-g">' + m.glyph + '</div><dl><dt>' + tr(T.memoYomi) + '</dt><dd>' + esc(f[0]) + '</dd><dt>' + tr(T.memoBushu) + '</dt><dd>' + esc(f[1]) + '</dd><dt>' + tr(T.memoImi) + '</dt><dd>' + esc(f[2]) + '</dd></dl></div>'; }
   el.innerHTML = h; el.className = 'paper on' + (n > 1 ? ' two' : '');
 }
 function judgeHealthy() { const c = S.case; if (c.er) return erOut(P, P.def.sick ? 'miss' : 'home'); if (c.sickAny) finish('miss', c.missed || T.missedAny, 'talk'); else finish('home', c.home || T.homeAny, 'happy'); }
@@ -1152,7 +1180,7 @@ function showSummary() {
   const isGood = r => r.kind === 'cure' || r.kind === 'home';
   for (const r of (S.diff.endless ? S.records.filter(r => !isGood(r)).slice(-3) : S.records)) { const e = document.createElement('div'); e.className = 'row'; const good = r.kind === 'cure' || r.kind === 'home';
     e.innerHTML = '<div class="who"></div><div class="what"><b></b><span></span></div><span class="stamp' + (good ? '' : ' bad') + '"></span>';
-    e.querySelector('.who').textContent = r.def.name; e.querySelector('b').textContent = r.res || word[r.kind]; e.querySelector('.what span').textContent = r.def.note; e.querySelector('.stamp').textContent = r.stamp || st[r.kind]; rows.appendChild(e); }
+    e.querySelector('.who').textContent = r.def.name; if (LX && r.def.name.length > (ghLang.id === 'ko' ? 4 : 7)) e.classList.add('long'); e.querySelector('b').textContent = r.res || word[r.kind]; { const q = e.querySelector('.what span'); if (LX) { q.setAttribute('data-no-lang', ''); q.innerHTML = jg(tr(r.def.note || '')); } else q.textContent = r.def.note; } e.querySelector('.stamp').textContent = r.stamp || st[r.kind]; rows.appendChild(e); }
   const sr = $('sumrep'); sr.textContent = T.sumRep + '　'; renderRep(sr);
   const good = S.records.filter(isGood).length, n = S.records.length, bad = n - good, dd = S.diff; S.good = good; let note = S.rep <= 0 ? T.closed : '';
   if (dd.endless) { let best = 0; try { best = +localStorage.getItem((dd.ex ? 'jiisha_ex_best_' : 'jiisha_best_') + dd.id) || 0; if (good > best) { best = good; localStorage.setItem((dd.ex ? 'jiisha_ex_best_' : 'jiisha_best_') + dd.id, good); } } catch (err) { best = Math.max(best, good); }
@@ -1351,7 +1379,7 @@ function tick(now) {
   let dt = raw; if (S.freeze > 0) { S.freeze -= raw; dt = 0; }
   S.t += dt;
   // せりふ
-  const ty = S.typing; if (ty && dt > 0) { ty.t += dt; let n = 0; const tsp = C.typeSpeed * (S.diff && S.diff.rush ? 0.5 : 1); while (ty.t >= tsp && ty.i < ty.text.length) { ty.t -= tsp; ty.i++; n++; } if (n) { $('bubble').textContent = ty.text.slice(0, ty.i); const ch = ty.text[ty.i - 1]; if (P && ch && ch.trim() && ty.i % 2 === 0) SFX.blip(P.def.voice * 2); if (P && ty.emo === 'talk') { P.mouth = (ty.i % 3) / 2; P.dirty = true; } } if (ty.i >= ty.text.length) finishTyping(); }
+  const ty = S.typing; if (ty && dt > 0) { ty.t += dt; let n = 0; const tsp = C.typeSpeed * (S.diff && S.diff.rush ? 0.5 : 1) * (EN ? 0.5 : 1); while (ty.t >= tsp && ty.i < ty.text.length) { ty.t -= tsp; ty.i++; n++; } if (n) { talkTo(ty.text, ty.i); const ch = ty.text[ty.i - 1]; if (P && ch && ch.trim() && ty.i % (EN ? 4 : 2) === 0) SFX.blip(P.def.voice * 2); if (P && ty.emo === 'talk') { P.mouth = (ty.i % 3) / 2; P.dirty = true; } } if (ty.i >= ty.text.length) finishTyping(); }
   { const all = S.group.concat(S.ghosts); let dw = -1; for (const q of all) { const w = !!q.walk && !q.gone; updatePatient(q, dt); if (w) dw = Math.max(dw, q.doorWant || 0); } if (dw >= 0) anim.doorOpen = dw;
     if (S.phase === 'enter' && S.group.length && S.group.every(q => !q.walk)) onSeated();
     else if (S.phase === 'leave' && S.group.every(q => q.gone)) nextPatient(); }
@@ -1465,7 +1493,7 @@ const EXGEN = {
     else if (r < 0.9) { claim = p[1]; truth = p[0]; talk = fill(XT.usoGone, claim, p[3]); }     // なくしたと言うが、もともと無い
     else { claim = p[0]; truth = p[1]; talk = fill(XT.usoLump, claim, p[3]); }                  // できものと言うが、生まれつき
     remember(truth); const lie = Math.floor(Math.random() * 3);
-    return { uso: true, claim, truth, lie, ans: USO_ASK.map((q, i) => USO_LINES[i === lie ? claim : truth][i]), name: KANJI[claim].name, hint: XT.self + KANJI[claim].hint, grade: '', talk, sickAny: !!sick,
+    return { uso: true, claim, truth, lie, ans: USO_ASK.map((q, i) => USO_LINES[i === lie ? claim : truth][i]), name: KANJI[claim].name, hint: tr(XT.self + KANJI[claim].hint), grade: '', talk, sickAny: !!sick,
       members: [Object.assign(memberDef(truth, sick, {}), { uso: true })], cured: XT.usoCured.replace('{c}', truth), home: XT.usoHome.replace('{c}', truth), missed: XT.usoMissed.replace('{c}', truth), note: XT.noteUso.replace('{n}', KANJI[claim].name).replace('{c}', truth).replace('{w}', what), tip: acted => !acted && S.idx < 3 ? XT.usoTip2 : '' };
   },
 };
@@ -1485,7 +1513,7 @@ function erOut(p, kind) {
 }
 function erEnd() {
   const bad = S.erLog.filter(q => !q.good), show = (bad.length ? bad : S.erLog.filter(q => q.m.sick)).slice(0, 2).map(q => q.m); S.phase = 'react'; S.mode = null; S.drag = null; P = null; tools.lens.active = tools.tw.active = tools.br.active = false; hush(); setTip(''); setButtons([]); $('karte').classList.remove('on'); renderPots(); setView(viewNormal());
-  S.case = Object.assign({}, S.case, { members: show, note: show.map(m => m.c.note).join('\n') }); const n = S.erLog.length, k = n - bad.length;
+  S.case = Object.assign({}, S.case, { members: show, note: show.map(m => tr(m.c.note)).join('\n') }); const n = S.erLog.length, k = n - bad.length;
   setTimeout(() => { if (S.phase !== 'react') return; showMemo(); setTip(XT.erDone.replace('{n}', n).replace('{k}', k)); setButtons([{ label: S.rep <= 0 ? T.sumTitle : XT.erNext, shu: true, fn: leave }]); }, 650);
 }
 function updateEr(dt) {
@@ -1684,14 +1712,14 @@ function renderMember() {
 }
 
 /* ---------- はじまり ---------- */
-function loadFont() { if (typeof FONT_DATA === 'undefined' || !window.FontFace) return Promise.resolve(); try { const f = new FontFace('JiFont', 'url(data:font/woff2;base64,' + FONT_DATA + ')'); return f.load().then(x => { document.fonts.add(x); }).catch(() => {}); } catch (e) { return Promise.resolve(); } }
+function loadFont() { if (typeof FONT_DATA === 'undefined' || !window.FontFace) return Promise.resolve(); try { const f = new FontFace('JiFont', 'url(data:font/woff2;base64,' + FONT_DATA + ')'); if (LX) { const j = new FontFace('JiFontJa', 'url(data:font/woff2;base64,' + FONT_DATA + ')'); j.load().then(x => { document.fonts.add(x); }).catch(() => {}); } return f.load().then(x => { document.fonts.add(x); return LX ? ghLang.ready : 0; }).catch(() => {}); } catch (e) { return Promise.resolve(); } }
 $('sign').textContent = T.title; $('sub').textContent = T.sub; buildAuto();
 $('smp').textContent = T.sample; $('againBtn').textContent = T.again; $('shareBtn').textContent = T.share;
 for (const d of DIFFS) { const b = document.createElement('button'); b.className = 'btn' + (d.id === 'normal' ? ' shu' : ''); b.id = 'diff_' + d.id; b.innerHTML = '<span></span><small></small>'; b.firstChild.textContent = d.name; b.lastChild.textContent = d.sub; b.addEventListener('click', () => startGame(d)); $(d.endless ? 'chal' : 'diffs').appendChild(b); }
 $('chalL').textContent = T.chal; renderMember(); addEventListener('gh-member', renderMember);
 $('againBtn').addEventListener('click', showTitle);
 $('shareBtn').addEventListener('click', () => {
-  const text = (S.diff.endless ? T.shareEndless : T.shareText).replace('{diff}', S.diff.name).replace('{n}', S.list.length).replace('{good}', S.good).replace('{rank}', S.rank) + ' ' + T.shareTag;
+  const text = tr((S.diff.endless ? T.shareEndless : T.shareText).replace('{diff}', S.diff.name).replace('{n}', S.list.length).replace('{good}', S.good).replace('{rank}', S.rank)) + ' ' + tr(T.shareTag);
   if (navigator.share) navigator.share({ text, url: T.shareUrl }).catch(() => {});
   else window.open('https://x.com/intent/post?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent(T.shareUrl), '_blank', 'noopener');
 });
