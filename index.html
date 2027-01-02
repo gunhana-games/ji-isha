@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<script src="lang/lang.js?v=4fd751f"></script>
+<script src="lang/lang.js?v=78a0b1f"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>字医者 — 漢字の町医者</title>
 <meta name="description" content="漢字の患者を診る、町医者のゲーム。虫めがねで診て、悪い所を見つけて治す。">
@@ -199,6 +199,8 @@ html:lang(en) #sign { font-size: min(9.5vh, 12vw, 88px); letter-spacing: .02em; 
 html:not(:lang(ja)) .row .what span { white-space: pre-line; } html:not(:lang(ja)) .row .who { font-size: 17px; min-width: 3em; letter-spacing: .01em; line-height: 1.25; } .row.long { flex-wrap: wrap; row-gap: 0; } .row.long .who { flex: 0 0 100%; }
 html:not(:lang(ja)) #rank { flex-wrap: wrap; gap: 2px 12px; } html:not(:lang(ja)) #rank > * { white-space: nowrap; } html:lang(en) .row { gap: 9px; } html:lang(en) .row .stamp { font-size: 13px; padding: 2px 5px 4px; }
 html:lang(en) .stamp, html:lang(ko) .stamp { white-space: nowrap; letter-spacing: .02em; padding: 3px 8px 5px; }
+  /* 題名より上の細い帯（イベントの案内・月額メンバー）の分だけ、下げる */
+  #title [data-gh-lang] { top: calc(8px + env(safe-area-inset-top) + var(--gh-top, 0px)); } #ui:has(#title.on) #mute { top: var(--gh-top, 0px); }
 </style>
 </head>
 <body>
@@ -385,12 +387,12 @@ a.gh-howto-open{cursor:pointer;white-space:nowrap;}
   <div id="bottom"><div id="memo" class="paper"></div><div id="tip"></div><div id="subs"></div><div id="btns"></div></div>
   <div id="flash"></div>
   <div id="title" class="cover on">
+    <div data-gh-member data-gh-top></div>
     <div id="sign"></div>
     <div id="sub"></div>
     <div data-gh-lang></div>
     <div id="smp"></div>
     <div id="diffs"></div>
-    <div data-gh-notice></div>
     <div id="chalL"></div>
     <div id="chal"></div>
     <div class="exL" id="exL"></div>
@@ -399,7 +401,6 @@ a.gh-howto-open{cursor:pointer;white-space:nowrap;}
     <div id="skins"></div>
     <div id="memNote" aria-live="polite"></div>
     <div class="links"><a class="more-games gh-howto-open" href="#gh-howto">遊び方とコツ</a><a class="more-games" href="https://gunhana.com/">ほかのゲームも遊ぶ</a></div>
-    <div data-gh-member></div>
   </div>
   <div id="sum" class="cover">
     <div class="sheet paper"><div id="supMark" hidden></div><h2 id="sumT"></h2><div id="rows"></div><div id="sumrep"></div><div id="rank"><span id="rankL"></span><b id="rankV"></b></div><div id="sumnote"></div></div>
@@ -419,7 +420,7 @@ a.gh-howto-open{cursor:pointer;white-space:nowrap;}
 <script src="kanji.js?v=20261221a"></script>
 <script src="scenes.js?v=20261218d"></script>
 <script src="hard.js?v=20261218d"></script>
-<script src="member.js?v=20261221a"></script>
+<script src="member.js?v=20270102a"></script>
 <script>
 'use strict';
 const C = CFG, G = C.gfx, T = TEXT;
